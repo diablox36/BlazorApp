@@ -1,0 +1,8 @@
+﻿@page "/security"
+@attribute [Authorize(Roles = "Administrator")]
+@inject ApplicationDbContext Db
+@rendermode InteractiveServer
+
+<PageTitle>Security Options</PageTitle>
+
+<h1>Security Options</h1>

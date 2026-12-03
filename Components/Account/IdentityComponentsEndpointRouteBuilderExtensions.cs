@@ -84,7 +84,13 @@ namespace Microsoft.AspNetCore.Routing
             {
                 await antiforgery.ValidateRequestAsync(context);
 
-                var user = string.IsNullOrEmpty(username) ? null : await userManager.FindByNameAsync(username);
+                ApplicationUser? user = null;
+                if (!string.IsNullOrEmpty(username))
+                {
+                    user = await userManager.FindByNameAsync(username)
+                        ?? await userManager.FindByEmailAsync(username);
+                }
+
                 var optionsJson = await signInManager.MakePasskeyRequestOptionsAsync(user);
                 return TypedResults.Content(optionsJson, contentType: "application/json");
             });

@@ -1,0 +1,20 @@
+﻿@page "/business"
+@attribute [Authorize(Roles = "Administrator,BusinessAttendant")]
+@inject ApplicationDbContext Db
+@rendermode InteractiveServer
+
+<PageTitle>Business</PageTitle>
+
+<h1>Business</h1>
+
+@foreach (var c in clients)
+{
+    <p>@c.FirstName @c.LastName @c.CompanyName</p>
+}
+
+@code {
+    private List<BusinessClient> clients = new();
+
+    protected override async Task OnInitializedAsync()
+        => clients = await Db.BusinessClients.ToListAsync<BusinessClient>();
+}

@@ -1,0 +1,20 @@
+﻿@page "/residential"
+@attribute [Authorize(Roles = "Administrator,ResidentialAttendant")]
+@inject ApplicationDbContext Db
+@rendermode InteractiveServer
+
+<PageTitle>Residential</PageTitle>
+
+<h1>Residential</h1>
+
+@foreach (var c in clients)
+{
+    <p>@c.FirstName @c.LastName</p>
+}
+
+@code {
+    private List<ResidentialClient> clients = new();
+
+    protected override async Task OnInitializedAsync()
+        => clients = await Db.ResidentialClients.ToListAsync<ResidentialClient>();
+}
