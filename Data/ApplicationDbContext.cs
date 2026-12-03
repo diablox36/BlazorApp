@@ -7,10 +7,19 @@ namespace BlazorApp.Data
     {
         public DbSet<ResidentialClient> ResidentialClients { get; set; }
         public DbSet<BusinessClient> BusinessClients { get; set; }
+        public DbSet<SecuritySettings> SecuritySettings { get; set; }
+        public DbSet<PasswordHistory> PasswordHistory { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
+
+            builder.Entity<SecuritySettings>().HasKey(settings => settings.Id);
+            builder.Entity<PasswordHistory>()
+                .HasOne(history => history.User)
+                .WithMany()
+                .HasForeignKey(history => history.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             builder.Entity<ResidentialClient>().HasData(
                 new ResidentialClient { Id = 1, FirstName = "Marie", LastName = "Tremblay" },

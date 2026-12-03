@@ -9,6 +9,7 @@
 
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
+@inject ApplicationDbContext Db
 @inject IUserStore<ApplicationUser> UserStore
 @inject IEmailSender<ApplicationUser> EmailSender
 @inject NavigationManager NavigationManager
@@ -107,12 +108,41 @@
             return;
         }
 
+        var linkedUser = await UserManager.FindByLoginAsync(
+            externalLoginInfo.LoginProvider, externalLoginInfo.ProviderKey);
+        if (linkedUser is not null)
+        {
+            var settings = await Db.SecuritySettings.AsNoTracking().SingleOrDefaultAsync()
+                ?? new SecuritySettings();
+            var now = DateTimeOffset.UtcNow;
+            var passwordExpired = linkedUser.PasswordChangedAtUtc is { } changedAt &&
+                changedAt.AddDays(settings.PasswordExpirationDays) <= now;
+            if (linkedUser.MustResetPassword || passwordExpired || linkedUser.NextPasswordAttemptAtUtc > now)
+            {
+                if (passwordExpired && !linkedUser.MustResetPassword)
+                {
+                    linkedUser.MustResetPassword = true;
+                    var updateResult = await UserManager.UpdateAsync(linkedUser);
+                    if (!updateResult.Succeeded)
+                    {
+                        Logger.LogError("Could not enforce password expiration for user {UserId}: {ErrorCodes}",
+                            linkedUser.Id, string.Join(", ", updateResult.Errors.Select(error => error.Code)));
+                    }
+                }
+
+                Logger.LogWarning("External authentication blocked pending password reset for user {UserId}.", linkedUser.Id);
+                RedirectManager.RedirectToWithStatus("Account/Login",
+                    "Votre compte requiert une réinitialisation du mot de passe. Contactez l’administrateur.", HttpContext);
+                return;
+            }
+        }
+
         // Sign in the user with this external login provider if the user already has a login.
         var result = await SignInManager.ExternalLoginSignInAsync(
             externalLoginInfo.LoginProvider,
             externalLoginInfo.ProviderKey,
             isPersistent: false,
-            bypassTwoFactor: true);
+            bypassTwoFactor: false);
 
         if (result.Succeeded)
         {
@@ -128,6 +158,16 @@
             RedirectManager.RedirectTo("Account/Lockout");
             return;
         }
+        else if (result.RequiresTwoFactor)
+        {
+            RedirectManager.RedirectTo(
+                "Account/LoginWith2fa",
+                new() { ["returnUrl"] = ReturnUrl, ["rememberMe"] = false });
+            return;
+        }
+
+        Logger.LogWarning("External authentication failed or is not linked for provider {LoginProvider}.",
+            externalLoginInfo.LoginProvider);
 
         // If the user does not have an account, then ask the user to create an account.
         if (externalLoginInfo.Principal.HasClaim(c => c.Type == ClaimTypes.Email))

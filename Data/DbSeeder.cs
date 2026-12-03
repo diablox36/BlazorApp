@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace BlazorApp.Data;
 
@@ -12,6 +13,20 @@ public static class DbSeeder
     {
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        if (!await db.SecuritySettings.AnyAsync())
+        {
+            db.SecuritySettings.Add(new SecuritySettings());
+            await db.SaveChangesAsync();
+        }
+
+        var usersWithoutPasswordAge = await db.Users
+            .Where(user => user.PasswordHash != null && user.PasswordChangedAtUtc == null)
+            .ToListAsync();
+        foreach (var user in usersWithoutPasswordAge)
+            user.PasswordChangedAtUtc = DateTimeOffset.UtcNow;
+        if (usersWithoutPasswordAge.Count > 0)
+            await db.SaveChangesAsync();
 
         foreach (var role in new[] { Admin, Residential, Business })
         {
@@ -19,9 +34,9 @@ public static class DbSeeder
                 await roleManager.CreateAsync(new IdentityRole(role));
         }
 
-        await CreateUser(userManager, "Administrateur", "admin@lab.local", "Admin#12345", Admin);
-        await CreateUser(userManager, "Utilisateur1", "user1@lab.local", "User1#12345", Residential);
-        await CreateUser(userManager, "Utilisateur2", "user2@lab.local", "User2#12345", Business);
+        await CreateUser(userManager, "Administrateur", "admin@lab.local", "Admin#1234567", Admin);
+        await CreateUser(userManager, "Utilisateur1", "user1@lab.local", "User1#1234567", Residential);
+        await CreateUser(userManager, "Utilisateur2", "user2@lab.local", "User2#1234567", Business);
     }
 
     private static async Task CreateUser(UserManager<ApplicationUser> um,
@@ -33,7 +48,8 @@ public static class DbSeeder
         {
             UserName = userName,
             Email = email,
-            EmailConfirmed = true
+            EmailConfirmed = true,
+            PasswordChangedAtUtc = DateTimeOffset.UtcNow
         };
 
         var result = await um.CreateAsync(user, password);
