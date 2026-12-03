@@ -33,6 +33,6 @@ public sealed class PasswordSecurityService(ApplicationDbContext db, UserManager
 
         var result = await userManager.UpdateAsync(user);
         if (!result.Succeeded)
-            throw new InvalidOperationException($"Impossible d'enregistrer l'état de sécurité du mot de passe : {string.Join(", ", result.Errors.Select(error => error.Code))}");
+            throw new InvalidOperationException($"Unable to save the password security state: {string.Join(", ", result.Errors.Select(error => error.Code))}");
     }
 }

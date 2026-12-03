@@ -66,14 +66,12 @@ namespace BlazorApp.Migrations
                         .Annotation("SqlServer:Identity", "1, 1"),
                     MaxFailedAttempts = table.Column<int>(type: "int", nullable: false),
                     BaseAttemptDelaySeconds = table.Column<int>(type: "int", nullable: false),
-                    MaxAttemptDelaySeconds = table.Column<int>(type: "int", nullable: false),
                     MinimumPasswordLength = table.Column<int>(type: "int", nullable: false),
                     RequireUppercase = table.Column<bool>(type: "bit", nullable: false),
                     RequireLowercase = table.Column<bool>(type: "bit", nullable: false),
                     RequireDigit = table.Column<bool>(type: "bit", nullable: false),
                     RequireNonAlphanumeric = table.Column<bool>(type: "bit", nullable: false),
-                    PasswordHistoryCount = table.Column<int>(type: "int", nullable: false),
-                    PasswordExpirationDays = table.Column<int>(type: "int", nullable: false)
+                    PasswordHistoryCount = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {

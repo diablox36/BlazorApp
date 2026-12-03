@@ -14,7 +14,7 @@ public sealed class SecurityPasswordValidator(ApplicationDbContext db, IPassword
             return IdentityResult.Failed(new IdentityError
             {
                 Code = "PasswordRequired",
-                Description = "Le mot de passe est obligatoire."
+                Description = "A password is required."
             });
         }
 
@@ -23,15 +23,15 @@ public sealed class SecurityPasswordValidator(ApplicationDbContext db, IPassword
 
         var errors = new List<IdentityError>();
         if (password.Length < settings.MinimumPasswordLength)
-            errors.Add(Error("PasswordTooShort", $"Le mot de passe doit contenir au moins {settings.MinimumPasswordLength} caractères."));
+            errors.Add(Error("PasswordTooShort", $"The password must be at least {settings.MinimumPasswordLength} characters long"));
         if (settings.RequireUppercase && !password.Any(char.IsUpper))
-            errors.Add(Error("PasswordRequiresUpper", "Le mot de passe doit contenir une majuscule."));
+            errors.Add(Error("PasswordRequiresUpper", "The password must contain an uppercase letter"));
         if (settings.RequireLowercase && !password.Any(char.IsLower))
-            errors.Add(Error("PasswordRequiresLower", "Le mot de passe doit contenir une minuscule."));
+            errors.Add(Error("PasswordRequiresLower", "The password must contain a lowercase letter"));
         if (settings.RequireDigit && !password.Any(char.IsDigit))
-            errors.Add(Error("PasswordRequiresDigit", "Le mot de passe doit contenir un chiffre."));
+            errors.Add(Error("PasswordRequiresDigit", "The password must contain a digit"));
         if (settings.RequireNonAlphanumeric && !password.Any(character => !char.IsLetterOrDigit(character)))
-            errors.Add(Error("PasswordRequiresNonAlphanumeric", "Le mot de passe doit contenir un caractère spécial."));
+            errors.Add(Error("PasswordRequiresNonAlphanumeric", "The password must contain a special character"));
 
         if (errors.Count > 0)
             return IdentityResult.Failed(errors.ToArray());
@@ -52,7 +52,7 @@ public sealed class SecurityPasswordValidator(ApplicationDbContext db, IPassword
 
         if (hashes.Any(hash => passwordHasher.VerifyHashedPassword(user, hash, password) != PasswordVerificationResult.Failed))
         {
-            return IdentityResult.Failed(Error("PasswordReused", "Ce mot de passe a déjà été utilisé récemment."));
+            return IdentityResult.Failed(Error("PasswordReused", "This password has been used recently."));
         }
 
         return IdentityResult.Success;

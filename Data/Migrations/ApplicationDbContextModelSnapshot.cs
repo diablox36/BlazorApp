@@ -148,6 +148,37 @@ namespace BlazorApp.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BlazorApp.Data.LoginAttempt", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("AttemptedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("AuthenticationMethod")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttemptedAtUtc");
+
+                    b.HasIndex("UserId", "AttemptedAtUtc");
+
+                    b.ToTable("LoginAttempts");
+                });
+
             modelBuilder.Entity("BlazorApp.Data.PasswordHistory", b =>
                 {
                     b.Property<long>("Id")
@@ -226,16 +257,10 @@ namespace BlazorApp.Migrations
                     b.Property<int>("BaseAttemptDelaySeconds")
                         .HasColumnType("int");
 
-                    b.Property<int>("MaxAttemptDelaySeconds")
-                        .HasColumnType("int");
-
                     b.Property<int>("MaxFailedAttempts")
                         .HasColumnType("int");
 
                     b.Property<int>("MinimumPasswordLength")
-                        .HasColumnType("int");
-
-                    b.Property<int>("PasswordExpirationDays")
                         .HasColumnType("int");
 
                     b.Property<int>("PasswordHistoryCount")
@@ -410,6 +435,16 @@ namespace BlazorApp.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("BlazorApp.Data.LoginAttempt", b =>
+                {
+                    b.HasOne("BlazorApp.Data.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("BlazorApp.Data.PasswordHistory", b =>

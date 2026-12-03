@@ -6,6 +6,7 @@
 
 @inject UserManager<ApplicationUser> UserManager
 @inject ApplicationDbContext Db
+@inject LoginAttemptRecorder LoginAttemptRecorder
 @inject SignInManager<ApplicationUser> SignInManager
 @inject ILogger<Login> Logger
 @inject NavigationManager NavigationManager
@@ -85,17 +86,14 @@
 
         editContext = new EditContext(Input);
 
-        if (HttpMethods.IsGet(HttpContext.Request.Method))
-        {
-            // Clear the existing external cookie to ensure a clean login process
-            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
-        }
     }
 
     public async Task LoginUser()
     {
+        var authenticationMethod = string.IsNullOrEmpty(Input.Passkey?.CredentialJson) ? "Password" : "Passkey";
         if (!string.IsNullOrEmpty(Input.Passkey?.Error))
         {
+            await LoginAttemptRecorder.RecordAsync(null, "Passkey", succeeded: false);
             Logger.LogWarning("Passkey authentication failed.");
             errorMessage = $"Error: {Input.Passkey.Error}";
             return;
@@ -108,44 +106,26 @@
             ?? new SecuritySettings();
         var now = DateTimeOffset.UtcNow;
 
-        if (user is not null &&
-            (user.MustResetPassword || user.PasswordChangedAtUtc is { } changedAt &&
-                changedAt.AddDays(settings.PasswordExpirationDays) <= now))
+        if (user?.MustResetPassword == true)
         {
-            if (!user.MustResetPassword)
-            {
-                user.MustResetPassword = true;
-                var updateResult = await UserManager.UpdateAsync(user);
-                if (!updateResult.Succeeded)
-                {
-                    Logger.LogError("Could not enforce password expiration for user {UserId}: {ErrorCodes}",
-                        user.Id, string.Join(", ", updateResult.Errors.Select(error => error.Code)));
-                }
-            }
-
+            await LoginAttemptRecorder.RecordAsync(user.Id, authenticationMethod, succeeded: false);
             Logger.LogWarning("Authentication blocked pending password reset for user {UserId}.", user.Id);
-            errorMessage = "Échec de la connexion. Si le compte est verrouillé ou que le mot de passe a expiré, contactez l’administrateur pour le réinitialiser.";
+            errorMessage = "Sign-in failed. If your account is locked, contact the administrator to reset it.";
             return;
         }
 
         if (user?.NextPasswordAttemptAtUtc > now)
         {
+            await LoginAttemptRecorder.RecordAsync(user.Id, authenticationMethod, succeeded: false);
             Logger.LogWarning("Authentication temporarily delayed for user {UserId}.", user.Id);
-            errorMessage = "Échec de la connexion. Si le compte est verrouillé ou que le mot de passe a expiré, contactez l’administrateur pour le réinitialiser.";
+            errorMessage = "Please wait before trying again.";
             return;
         }
 
         SignInResult result;
-        var isPasswordSignIn = string.IsNullOrEmpty(Input.Passkey?.CredentialJson);
+        var isPasswordSignIn = authenticationMethod == "Password";
         if (!isPasswordSignIn)
         {
-            if (user is null)
-            {
-                Logger.LogWarning("Passkey authentication was attempted without a resolvable account identifier.");
-                errorMessage = "Impossible de vérifier l’état du compte. Entrez votre nom d’utilisateur ou votre adresse courriel, puis réessayez.";
-                return;
-            }
-
             result = await SignInManager.PasskeySignInAsync(Input.Passkey!.CredentialJson!);
         }
         else
@@ -173,22 +153,25 @@
                     Logger.LogError("Could not clear failed sign-in state for user {UserId}: {ErrorCodes}",
                         user.Id, string.Join(", ", updateResult.Errors.Select(error => error.Code)));
                     await SignInManager.SignOutAsync();
-                    errorMessage = "La connexion n’a pas pu être finalisée. Veuillez réessayer.";
+                    errorMessage = "Sign-in could not be completed. Please try again.";
                     return;
                 }
             }
 
+            await LoginAttemptRecorder.RecordAsync(user?.Id, authenticationMethod, succeeded: true);
             Logger.LogInformation("Authentication succeeded for user {UserId}.", user?.Id ?? "passkey");
             RedirectManager.RedirectTo(ReturnUrl);
         }
         else if (result.RequiresTwoFactor)
         {
+            await LoginAttemptRecorder.RecordAsync(user?.Id, $"{authenticationMethod}2FARequired", succeeded: false);
             RedirectManager.RedirectTo(
                 "Account/LoginWith2fa",
                 new() { ["returnUrl"] = ReturnUrl, ["rememberMe"] = Input.RememberMe });
         }
         else if (result.IsLockedOut)
         {
+            await LoginAttemptRecorder.RecordAsync(user?.Id, authenticationMethod, succeeded: false);
             Logger.LogWarning("User account locked out.");
             RedirectManager.RedirectTo("Account/Lockout");
         }
@@ -206,12 +189,9 @@
                 }
                 else
                 {
-                    var exponentialDelay = settings.BaseAttemptDelaySeconds *
-                        Math.Pow(2, Math.Min(user.FailedPasswordAttempts - 1, 30));
-                    var delaySeconds = Math.Min(settings.MaxAttemptDelaySeconds, exponentialDelay);
-                    user.NextPasswordAttemptAtUtc = DateTimeOffset.UtcNow.AddSeconds(delaySeconds);
+                    user.NextPasswordAttemptAtUtc = DateTimeOffset.UtcNow.AddSeconds(settings.BaseAttemptDelaySeconds);
                     Logger.LogWarning("Authentication failed for user {UserId}; next attempt delayed by {DelaySeconds} seconds.",
-                        user.Id, delaySeconds);
+                        user.Id, settings.BaseAttemptDelaySeconds);
                 }
 
                 var updateResult = await UserManager.UpdateAsync(user);
@@ -226,7 +206,8 @@
                 Logger.LogWarning("Authentication failed for an unknown account or an unavailable sign-in method.");
             }
 
-            errorMessage = "Échec de la connexion. Si le compte est verrouillé ou que le mot de passe a expiré, contactez l’administrateur pour le réinitialiser.";
+            await LoginAttemptRecorder.RecordAsync(user?.Id, authenticationMethod, succeeded: false);
+            errorMessage = "Error: Invalid login attempt.";
         }
     }
 

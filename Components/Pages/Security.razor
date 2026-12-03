@@ -9,10 +9,10 @@
 @inject ILogger<Security> Logger
 @rendermode InteractiveServer
 
-<PageTitle>Paramètres de sécurité</PageTitle>
+<PageTitle>Security settings</PageTitle>
 
-<h1>Paramètres de sécurité</h1>
-<p>La modification de ces paramètres exige de confirmer votre mot de passe administrateur.</p>
+<h1>Security settings</h1>
+<p>Changing these settings requires confirming your administrator password.</p>
 
 @if (savedMessage is not null)
 {
@@ -23,65 +23,54 @@
     <DataAnnotationsValidator />
     <ValidationSummary class="text-danger" role="alert" />
 
-    <h2>Protection des connexions</h2>
+    <h2>Sign-in protection</h2>
     <div class="mb-3">
-        <label for="max-failures" class="form-label">Nombre maximal d'échecs consécutifs</label>
+        <label for="max-failures" class="form-label">Maximum consecutive failed attempts</label>
         <InputNumber id="max-failures" @bind-Value="Input.MaxFailedAttempts" class="form-control" />
         <ValidationMessage For="() => Input.MaxFailedAttempts" class="text-danger" />
     </div>
     <div class="mb-3">
-        <label for="base-delay" class="form-label">Délai initial (secondes)</label>
+        <label for="base-delay" class="form-label">Fixed delay between attempts (seconds)</label>
         <InputNumber id="base-delay" @bind-Value="Input.BaseAttemptDelaySeconds" class="form-control" />
         <ValidationMessage For="() => Input.BaseAttemptDelaySeconds" class="text-danger" />
     </div>
-    <div class="mb-3">
-        <label for="max-delay" class="form-label">Délai maximal entre les tentatives (secondes)</label>
-        <InputNumber id="max-delay" @bind-Value="Input.MaxAttemptDelaySeconds" class="form-control" />
-        <ValidationMessage For="() => Input.MaxAttemptDelaySeconds" class="text-danger" />
-    </div>
 
-    <h2>Politique de mot de passe</h2>
+    <h2>Password policy</h2>
     <div class="mb-3">
-        <label for="password-length" class="form-label">Longueur minimale</label>
+        <label for="password-length" class="form-label">Minimum length</label>
         <InputNumber id="password-length" @bind-Value="Input.MinimumPasswordLength" class="form-control" />
         <ValidationMessage For="() => Input.MinimumPasswordLength" class="text-danger" />
     </div>
     <div class="form-check mb-2">
         <InputCheckbox id="uppercase" @bind-Value="Input.RequireUppercase" class="form-check-input" />
-        <label for="uppercase" class="form-check-label">Exiger une majuscule</label>
+        <label for="uppercase" class="form-check-label">Require an uppercase letter</label>
     </div>
     <div class="form-check mb-2">
         <InputCheckbox id="lowercase" @bind-Value="Input.RequireLowercase" class="form-check-input" />
-        <label for="lowercase" class="form-check-label">Exiger une minuscule</label>
+        <label for="lowercase" class="form-check-label">Require a lowercase letter</label>
     </div>
     <div class="form-check mb-2">
         <InputCheckbox id="digit" @bind-Value="Input.RequireDigit" class="form-check-input" />
-        <label for="digit" class="form-check-label">Exiger un chiffre</label>
+        <label for="digit" class="form-check-label">Require a digit</label>
     </div>
     <div class="form-check mb-3">
         <InputCheckbox id="special" @bind-Value="Input.RequireNonAlphanumeric" class="form-check-input" />
-        <label for="special" class="form-check-label">Exiger un caractère spécial</label>
+        <label for="special" class="form-check-label">Require a special character</label>
     </div>
     <div class="mb-3">
-        <label for="history-count" class="form-label">Nombre de mots de passe précédents interdits</label>
+        <label for="history-count" class="form-label">Number of previous passwords that cannot be reused</label>
         <InputNumber id="history-count" @bind-Value="Input.PasswordHistoryCount" class="form-control" />
         <ValidationMessage For="() => Input.PasswordHistoryCount" class="text-danger" />
     </div>
-    <div class="mb-3">
-        <label for="expiration-days" class="form-label">Expiration du mot de passe (jours)</label>
-        <InputNumber id="expiration-days" @bind-Value="Input.PasswordExpirationDays" class="form-control" />
-        <ValidationMessage For="() => Input.PasswordExpirationDays" class="text-danger" />
-    </div>
+    <p>Passwords are stored as individually salted Identity hashes (PBKDF2, 210&nbsp;000 iterations). Plaintext passwords are never stored. Sign-ins, failures, and password changes are recorded in the application logs.</p>
 
-    <p>Les mots de passe sont stockés sous forme de hachages Identity salés individuellement (PBKDF2, 210&nbsp;000 itérations). Aucun mot de passe en clair n'est conservé. Les connexions, échecs et changements de mot de passe sont écrits dans les journaux de l'application.</p>
-
-    <h2>Réauthentification administrateur</h2>
+    <h2>Administrator reauthentication</h2>
     <div class="mb-3">
-        <label for="current-password" class="form-label">Votre mot de passe actuel</label>
+        <label for="current-password" class="form-label">Your current password</label>
         <InputText id="current-password" type="password" @bind-Value="Input.CurrentPassword" class="form-control" autocomplete="current-password" />
         <ValidationMessage For="() => Input.CurrentPassword" class="text-danger" />
     </div>
-    <button type="submit" class="btn btn-primary">Enregistrer</button>
+    <button type="submit" class="btn btn-primary">Save</button>
 </EditForm>
 
 @code {
@@ -96,30 +85,22 @@
         {
             MaxFailedAttempts = settings.MaxFailedAttempts,
             BaseAttemptDelaySeconds = settings.BaseAttemptDelaySeconds,
-            MaxAttemptDelaySeconds = settings.MaxAttemptDelaySeconds,
             MinimumPasswordLength = settings.MinimumPasswordLength,
             RequireUppercase = settings.RequireUppercase,
             RequireLowercase = settings.RequireLowercase,
             RequireDigit = settings.RequireDigit,
             RequireNonAlphanumeric = settings.RequireNonAlphanumeric,
-            PasswordHistoryCount = settings.PasswordHistoryCount,
-            PasswordExpirationDays = settings.PasswordExpirationDays
+            PasswordHistoryCount = settings.PasswordHistoryCount
         };
     }
 
     private async Task SaveSettingsAsync()
     {
-        if (Input.BaseAttemptDelaySeconds > Input.MaxAttemptDelaySeconds)
-        {
-            savedMessage = "Le délai initial ne peut pas dépasser le délai maximal.";
-            return;
-        }
-
         var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         var administrator = await UserManager.GetUserAsync(authenticationState.User);
         if (administrator is null)
         {
-            savedMessage = "Impossible de vérifier l'administrateur connecté.";
+            savedMessage = "Unable to verify the signed-in administrator.";
             return;
         }
 
@@ -128,7 +109,7 @@
         if (!reauthentication.Succeeded)
         {
             Logger.LogWarning("Security settings update rejected because administrator reauthentication failed for {UserId}.", administrator.Id);
-            savedMessage = "Mot de passe actuel invalide. Les paramètres n'ont pas été modifiés.";
+            savedMessage = "The current password is invalid. No settings were changed.";
             return;
         }
 
@@ -141,19 +122,17 @@
 
         settings.MaxFailedAttempts = Input.MaxFailedAttempts;
         settings.BaseAttemptDelaySeconds = Input.BaseAttemptDelaySeconds;
-        settings.MaxAttemptDelaySeconds = Input.MaxAttemptDelaySeconds;
         settings.MinimumPasswordLength = Input.MinimumPasswordLength;
         settings.RequireUppercase = Input.RequireUppercase;
         settings.RequireLowercase = Input.RequireLowercase;
         settings.RequireDigit = Input.RequireDigit;
         settings.RequireNonAlphanumeric = Input.RequireNonAlphanumeric;
         settings.PasswordHistoryCount = Input.PasswordHistoryCount;
-        settings.PasswordExpirationDays = Input.PasswordExpirationDays;
 
         await Db.SaveChangesAsync();
         Logger.LogInformation("Security settings updated by administrator {UserId}.", administrator.Id);
         Input.CurrentPassword = string.Empty;
-        savedMessage = "Paramètres de sécurité enregistrés.";
+        savedMessage = "Security settings saved.";
     }
 
     private sealed class InputModel
@@ -164,10 +143,7 @@
         [Range(1, 3600)]
         public int BaseAttemptDelaySeconds { get; set; }
 
-        [Range(1, 86400)]
-        public int MaxAttemptDelaySeconds { get; set; }
-
-        [Range(8, 128)]
+        [Range(1, 128)]
         public int MinimumPasswordLength { get; set; }
 
         public bool RequireUppercase { get; set; }
@@ -177,9 +153,6 @@
 
         [Range(0, 24)]
         public int PasswordHistoryCount { get; set; }
-
-        [Range(1, 3650)]
-        public int PasswordExpirationDays { get; set; }
 
         [Required]
         [DataType(DataType.Password)]

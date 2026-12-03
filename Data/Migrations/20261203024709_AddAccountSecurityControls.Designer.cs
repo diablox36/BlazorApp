@@ -229,16 +229,10 @@ namespace BlazorApp.Migrations
                     b.Property<int>("BaseAttemptDelaySeconds")
                         .HasColumnType("int");
 
-                    b.Property<int>("MaxAttemptDelaySeconds")
-                        .HasColumnType("int");
-
                     b.Property<int>("MaxFailedAttempts")
                         .HasColumnType("int");
 
                     b.Property<int>("MinimumPasswordLength")
-                        .HasColumnType("int");
-
-                    b.Property<int>("PasswordExpirationDays")
                         .HasColumnType("int");
 
                     b.Property<int>("PasswordHistoryCount")

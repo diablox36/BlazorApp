@@ -9,12 +9,25 @@ namespace BlazorApp.Data
         public DbSet<BusinessClient> BusinessClients { get; set; }
         public DbSet<SecuritySettings> SecuritySettings { get; set; }
         public DbSet<PasswordHistory> PasswordHistory { get; set; }
+        public DbSet<LoginAttempt> LoginAttempts { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
 
             builder.Entity<SecuritySettings>().HasKey(settings => settings.Id);
+            builder.Entity<LoginAttempt>()
+                .Property(attempt => attempt.AuthenticationMethod)
+                .HasMaxLength(32);
+            builder.Entity<LoginAttempt>()
+                .HasOne(attempt => attempt.User)
+                .WithMany()
+                .HasForeignKey(attempt => attempt.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+            builder.Entity<LoginAttempt>()
+                .HasIndex(attempt => new { attempt.UserId, attempt.AttemptedAtUtc });
+            builder.Entity<LoginAttempt>()
+                .HasIndex(attempt => attempt.AttemptedAtUtc);
             builder.Entity<PasswordHistory>()
                 .HasOne(history => history.User)
                 .WithMany()

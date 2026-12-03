@@ -5,6 +5,7 @@
 
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
+@inject LoginAttemptRecorder LoginAttemptRecorder
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<LoginWith2fa> Logger
 
@@ -73,16 +74,19 @@
 
         if (result.Succeeded)
         {
+            await LoginAttemptRecorder.RecordAsync(userId, "Authenticator", succeeded: true);
             Logger.LogInformation("User with ID '{UserId}' logged in with 2fa.", userId);
             RedirectManager.RedirectTo(ReturnUrl);
         }
         else if (result.IsLockedOut)
         {
+            await LoginAttemptRecorder.RecordAsync(userId, "Authenticator", succeeded: false);
             Logger.LogWarning("User with ID '{UserId}' account locked out.", userId);
             RedirectManager.RedirectTo("Account/Lockout");
         }
         else
         {
+            await LoginAttemptRecorder.RecordAsync(userId, "Authenticator", succeeded: false);
             Logger.LogWarning("Invalid authenticator code entered for user with ID '{UserId}'.", userId);
             message = "Error: Invalid authenticator code.";
         }
