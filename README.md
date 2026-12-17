@@ -37,7 +37,7 @@ For local development, you can also store the key with .NET User Secrets instead
 dotnet user-secrets set "SendGridKey" "YOUR_SENDGRID_API_KEY"
 ```
 
-After registering, the confirmation link is written to the application output/logs. Open that link to confirm your email. A SendGrid key is required for the email-sending step and for the link to be logged. Don't commit a real API key to source control.
+After registering, the confirmation link is written to the application output/logs. Open that link to confirm your email. A SendGrid key is required for the email-sending step and for the link to be logged.
 
 ## Database commands
 
