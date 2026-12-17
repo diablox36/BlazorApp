@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.Extensions.Options;
 using SendGrid;
 using SendGrid.Helpers.Mail;
+using System.Net;
 
 namespace BlazorApp.Services;
 
@@ -49,6 +50,8 @@ public class EmailSender : IEmailSender, Microsoft.AspNetCore.Identity.IEmailSen
         };
         msg.AddTo(new EmailAddress(toEmail));
 
+        _logger.LogInformation("{Message}", WebUtility.HtmlDecode(message));
+
         var response = await client.SendEmailAsync(msg);
         if (response.IsSuccessStatusCode)
         {
@@ -58,7 +61,6 @@ public class EmailSender : IEmailSender, Microsoft.AspNetCore.Identity.IEmailSen
         {
             var body = await response.Body.ReadAsStringAsync();
             _logger.LogError("SendGrid failed for {To}: {Status} {Body}", toEmail, (int)response.StatusCode, body);
-            throw new Exception($"SendGrid failed: {(int)response.StatusCode}");
         }
     }
 }

@@ -1,0 +1,176 @@
+@page "/admin/users/create"
+@attribute [Authorize(Roles = "Administrator")]
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<ApplicationUser> UserManager
+@inject RoleManager<IdentityRole> RoleManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ILogger<CreateUser> Logger
+@rendermode InteractiveServer
+
+<PageTitle>Create user</PageTitle>
+
+<h1>Create a user</h1>
+<p>Create an account and assign its role. The account will be marked as email-confirmed so it can sign in immediately.</p>
+
+@if (message is not null)
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-info")" role="@(isError ? "alert" : "status")">@message</div>
+}
+
+@if (roles.Count == 0)
+{
+    <p>No roles are available.</p>
+}
+else
+{
+    <EditForm Model="Input" OnValidSubmit="CreateUserAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" role="alert" />
+
+        <div class="mb-3">
+            <label for="user-name" class="form-label">Username</label>
+            <InputText id="user-name" @bind-Value="Input.UserName" class="form-control" autocomplete="username" />
+            <ValidationMessage For="() => Input.UserName" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label for="user-email" class="form-label">Email</label>
+            <InputText id="user-email" type="email" @bind-Value="Input.Email" class="form-control" autocomplete="email" />
+            <ValidationMessage For="() => Input.Email" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label for="user-password" class="form-label">Password</label>
+            <InputText id="user-password" type="password" @bind-Value="Input.Password" class="form-control" autocomplete="new-password" />
+            <ValidationMessage For="() => Input.Password" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label for="confirm-password" class="form-label">Confirm password</label>
+            <InputText id="confirm-password" type="password" @bind-Value="Input.ConfirmPassword" class="form-control" autocomplete="new-password" />
+            <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label for="user-role" class="form-label">Role</label>
+            <InputSelect id="user-role" @bind-Value="Input.Role" class="form-select">
+                <option value="">Select a role</option>
+                @foreach (var role in roles)
+                {
+                    <option value="@role">@role</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Input.Role" class="text-danger" />
+        </div>
+
+        <button type="submit" class="btn btn-primary">Create user</button>
+    </EditForm>
+}
+
+@code {
+    private InputModel Input { get; set; } = new();
+    private List<string> roles = [];
+    private string? message;
+    private bool isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        roles = await RoleManager.Roles
+            .Where(role => role.Name != null)
+            .OrderBy(role => role.Name)
+            .Select(role => role.Name!)
+            .ToListAsync();
+        Input.Role = roles.FirstOrDefault() ?? string.Empty;
+    }
+
+    private async Task CreateUserAsync()
+    {
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var administrator = await UserManager.GetUserAsync(authenticationState.User);
+        if (administrator is null || !await UserManager.IsInRoleAsync(administrator, DbSeeder.Admin))
+        {
+            SetError("Only a signed-in administrator can create users.");
+            return;
+        }
+
+        if (!roles.Contains(Input.Role, StringComparer.Ordinal))
+        {
+            SetError("Select a valid role.");
+            return;
+        }
+
+        var assignedRole = Input.Role;
+        var user = new ApplicationUser
+        {
+            UserName = Input.UserName,
+            Email = Input.Email,
+            EmailConfirmed = true,
+            PasswordChangedAtUtc = DateTimeOffset.UtcNow
+        };
+
+        var createResult = await UserManager.CreateAsync(user, Input.Password);
+        if (!createResult.Succeeded)
+        {
+            Logger.LogWarning("Administrator {AdministratorId} could not create a user: {ErrorCodes}",
+                administrator.Id, string.Join(", ", createResult.Errors.Select(error => error.Code)));
+            SetError(string.Join(" ", createResult.Errors.Select(error => error.Description)));
+            return;
+        }
+
+        var roleResult = await UserManager.AddToRoleAsync(user, assignedRole);
+        if (!roleResult.Succeeded)
+        {
+            Logger.LogError("Administrator {AdministratorId} created user {UserId}, but role {Role} could not be assigned: {ErrorCodes}",
+                administrator.Id, user.Id, assignedRole, string.Join(", ", roleResult.Errors.Select(error => error.Code)));
+            var deleteResult = await UserManager.DeleteAsync(user);
+            if (!deleteResult.Succeeded)
+            {
+                Logger.LogError("Could not remove user {UserId} after role assignment failed: {ErrorCodes}",
+                    user.Id, string.Join(", ", deleteResult.Errors.Select(error => error.Code)));
+                SetError($"The account was created, but its role could not be assigned and the account could not be removed. {string.Join(" ", roleResult.Errors.Select(error => error.Description))}");
+                return;
+            }
+
+            SetError($"The account could not be assigned the selected role and was removed. {string.Join(" ", roleResult.Errors.Select(error => error.Description))}");
+            return;
+        }
+
+        Logger.LogInformation("Administrator {AdministratorId} created user {UserId} with role {Role}.",
+            administrator.Id, user.Id, assignedRole);
+        Input = new InputModel { Role = roles.FirstOrDefault() ?? string.Empty };
+        isError = false;
+        message = $"User {user.UserName} was created with the {assignedRole} role.";
+    }
+
+    private void SetError(string error)
+    {
+        isError = true;
+        message = error;
+    }
+
+    private sealed class InputModel
+    {
+        [Required]
+        [StringLength(256)]
+        public string UserName { get; set; } = string.Empty;
+
+        [Required]
+        [EmailAddress]
+        [StringLength(256)]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Confirm the password.")]
+        [Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+        [DataType(DataType.Password)]
+        public string ConfirmPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Select a role.")]
+        public string Role { get; set; } = string.Empty;
+    }
+}
