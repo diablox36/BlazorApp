@@ -22,10 +22,6 @@ public class EmailSender : IEmailSender, Microsoft.AspNetCore.Identity.IEmailSen
 
     public async Task SendEmailAsync(string toEmail, string subject, string message)
     {
-        if (string.IsNullOrEmpty(Options.SendGridKey))
-        {
-            throw new Exception("Null SendGridKey");
-        }
         await Execute(Options.SendGridKey, subject, message, toEmail);
     }
 
